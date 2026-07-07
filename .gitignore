@@ -1,0 +1,33 @@
+# Build outputs
+cmake-build-*/
+build/
+out/
+
+# CMake generated files
+CMakeFiles/
+CMakeCache.txt
+cmake_install.cmake
+CPackConfig.cmake
+CPackSourceConfig.cmake
+compile_commands.json
+
+# Ninja generated files
+.ninja_deps
+.ninja_log
+build.ninja
+
+# Emscripten generated outputs
+*.wasm
+*.data
+*.worker.js
+
+# Local SDK/tool installs
+external/emsdk/
+
+# JetBrains IDE files
+.idea/
+
+# OS files
+.DS_Store
+Thumbs.db
+desktop.ini

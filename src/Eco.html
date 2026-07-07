@@ -1,0 +1,61 @@
+<!doctype html>
+<html lang="en-us">
+<head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <title>Eco</title>
+    <style>
+        html,
+        body {
+            width: 100%;
+            height: 100%;
+            margin: 0;
+            overflow: hidden;
+            background:
+                    radial-gradient(circle at 25% 30%, rgba(255, 255, 255, 0.28), transparent 55%),
+                    radial-gradient(circle at 75% 70%, rgba(0, 0, 0, 0.18), transparent 60%),
+                    radial-gradient(circle at 50% 85%, rgba(255, 255, 255, 0.16), transparent 70%),
+                    linear-gradient(25deg, #1a3d22 0%, #2a5c35 50%, #1f4a2b 100%);
+            background-color: #9be870;
+
+
+        }
+
+        body {
+            display: grid;
+            place-items: center;
+        }
+
+        body::before {
+            content: "";
+            position: fixed;
+            inset: 0;
+            pointer-events: none;
+            background-image:
+                linear-gradient(rgba(163, 209, 157, 0.06) 1px, transparent 1px),
+                linear-gradient(90deg, rgba(163, 209, 157, 0.06) 1px, transparent 1px);
+            background-size: 44px 44px;
+            mask-image: radial-gradient(circle at center, black, transparent 78%);
+        }
+
+        canvas {
+            display: block;
+            max-width: 100vw;
+            max-height: 100vh;
+            background: #000;
+            box-shadow: 0 24px 80px rgba(0, 0, 0, 0.55);
+        }
+    </style>
+</head>
+<body>
+<canvas id="canvas" oncontextmenu="event.preventDefault()" tabindex="-1"></canvas>
+
+<script>
+    var Module = {
+        canvas: document.getElementById("canvas")
+    };
+</script>
+
+{{{ SCRIPT }}}
+</body>
+</html>
