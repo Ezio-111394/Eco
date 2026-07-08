@@ -1,4 +1,6 @@
-﻿#include "raylib.h"
+﻿#pragma once
+
+#include "raylib.h"
 #include <cstdint>
 #include <string_view>
 
@@ -27,7 +29,7 @@ constexpr Color HexColor(unsigned char r, unsigned char g, unsigned char b, unsi
     return Color{ r, g, b, a };
 }
 
-Color HexColor(std::string_view text)
+inline Color HexColor(std::string_view text)
 {
     if (!text.empty() && text.front() == '#')
         text.remove_prefix(1);
