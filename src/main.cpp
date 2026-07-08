@@ -1,25 +1,25 @@
 ﻿#include <iostream>
 
-#include "hexMap.h"
+#include "game.h"
 #include "raylib.h"
-#include "tools.h"
+
 #if defined(PLATFORM_WEB)
 #include <emscripten/emscripten.h>
 #endif
-HexMap map(22,20,20.0f,{40,20},BROWN,DARKBROWN);
+
 void UpdateDrawFrame()
 {
-    map.UpdateHover(GetMousePosition());
-
+    UpdateGame();
     BeginDrawing();
-    ClearBackground(HexColor(0x013220));
-    map.Draw();
+    DrawGame();
     EndDrawing();
 }
+
 
 int main()
 {
     InitWindow(720, 720, "Web Test");
+    InitGame();
 
 #ifdef PLATFORM_WEB
     emscripten_set_main_loop(UpdateDrawFrame, 60, 1);
@@ -29,6 +29,7 @@ int main()
         UpdateDrawFrame();
     }
 #endif
-
+    UnloadGame();
+    CloseWindow();
     return 0;
 }

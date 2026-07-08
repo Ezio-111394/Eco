@@ -1,5 +1,5 @@
 ﻿#pragma once
-#include "vector"
+#include <vector>
 
 #include "hexTile.h"
 #include"raylib.h"
@@ -9,7 +9,7 @@ class HexMap
 public:
     HexMap(int x, int y, float tileRadius, Vector2 startPos,Color even,Color odd);
     void UpdateHover(Vector2 mousePos);
-    void Draw() const;
+    void Draw(const Texture2D* hoverSprite=nullptr, Rectangle hoverSource = {}) const;
 
 private:
     int x = 0;

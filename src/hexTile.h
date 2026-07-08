@@ -15,7 +15,8 @@ public:
         Color lineColor = BLACK
     );
     bool ContainsPoint(Vector2 point) const;
-    void Draw(bool isHovered) const;
+    void Draw(bool isHovered=false) const;
+    void DrawSprite(const Texture2D& sprite, Rectangle source = {}) const;
 
 private:
     int q, r;

@@ -24,7 +24,7 @@ void HexTile::GenerateVertices()
     for (int i = 0; i < 6; ++i)
     {
         constexpr float rotation = 0.0f;
-        float angle = (rotation + i * 60.0f) * PI/180.0f;
+        float angle = (rotation + i * 60.0f) * PI / 180.0f;
 
         vertices[i] = {
             center.x + std::cos(angle) * radius,
@@ -57,10 +57,29 @@ bool HexTile::ContainsPoint(Vector2 point) const
     return true;
 }
 
-void HexTile::Draw(
-    bool isHovered=false)const
+void HexTile::Draw(bool isHovered) const
 {
-    Color hovered=isHovered? RED:shapeColor;
+    Color hovered = isHovered ? RED : shapeColor;
     DrawPoly(center, 6, radius, 0.0f, hovered);
     DrawPolyLines(center, 6, radius, 0.0f, lineColor);
+}
+
+void HexTile::DrawSprite(const Texture2D& sprite, Rectangle source) const
+{
+    if (source.width == 0.0f || source.height == 0.0f)
+    {
+        DrawTexture(sprite,
+                    static_cast<int>(center.x - sprite.width * 0.5f),
+                    static_cast<int>(center.y - sprite.height * 0.5f),
+                    WHITE);
+        return;
+    }
+
+    Rectangle destination{
+        center.x - source.width * 0.5f,
+        center.y - source.height * 0.5f,
+        source.width,
+        source.height
+    };
+    DrawTexturePro(sprite, source, destination, Vector2{0.0f, 0.0f}, 0.0f, WHITE);
 }
