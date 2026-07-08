@@ -1,4 +1,4 @@
-﻿#include "HexTile.h"
+﻿#include "hexTile.h"
 
 #include <cmath>
 

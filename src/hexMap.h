@@ -1,7 +1,7 @@
 ﻿#pragma once
 #include "vector"
 
-#include "HexTile.h"
+#include "hexTile.h"
 #include"raylib.h"
 
 class HexMap

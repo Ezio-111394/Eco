@@ -1,6 +1,6 @@
 ﻿#include "hexMap.h"
 
-#include "HexTile.h"
+#include "hexTile.h"
 
 #include "raymath.h"
 #include <cmath>
