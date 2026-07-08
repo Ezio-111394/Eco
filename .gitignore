@@ -1,7 +1,7 @@
 # Build outputs
 cmake-build-*/
 build/
-build-web/
+build-wasm/
 out/
 
 # CMake generated files
