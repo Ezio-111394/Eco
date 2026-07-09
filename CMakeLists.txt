@@ -74,20 +74,12 @@ FetchContent_MakeAvailable(raylib)
 # =============================================
 add_executable(${PROJECT_NAME}
         src/main.cpp
-        src/tools.h
-        src/game.h
         src/game.cpp
-        src/hexMap.h
         src/hexMap.cpp
-        src/hexTile.h
         src/hexTile.cpp
-        src/AssetsManager.h
         src/AssetsManager.cpp
-        src/Sprite/animal.h
         src/Sprite/animal.cpp
-        src/Sprite/plants.h
         src/Sprite/plants.cpp
-        src/Sprite/rabbit.h
         src/Sprite/rabbit.cpp
 )
 
