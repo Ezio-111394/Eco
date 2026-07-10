@@ -18,7 +18,7 @@ void UpdateDrawFrame()
 
 int main()
 {
-    InitWindow(720, 720, "Web Test");
+    InitWindow(1080, 920, "Web Test");
     InitGame();
 
 #ifdef PLATFORM_WEB

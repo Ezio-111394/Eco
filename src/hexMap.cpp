@@ -1,4 +1,4 @@
-﻿#include "hexMap.h"
+﻿#include "hexMap.hpp"
 
 #include "hexTile.h"
 
