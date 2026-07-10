@@ -75,8 +75,9 @@ FetchContent_MakeAvailable(raylib)
 add_executable(${PROJECT_NAME}
         src/main.cpp
         src/game.cpp
-        src/hexMap.cpp
-        src/hexTile.cpp
+        src/Map/hexTile.hpp
+        src/Map/hexMap.cpp
+        src/Map/hexTile.cpp
         src/AssetsManager.cpp
         src/Sprite/animal.cpp
         src/Sprite/plants.cpp

@@ -1,34 +1,48 @@
-﻿#include "hexTile.h"
+﻿#include "hexTile.hpp"
 
 #include <cmath>
+
+// raylib's DrawPoly/DrawPolyLines place vertex 0 at the BOTTOM when
+// rotation = 0 (it parametrizes with sin for x / cos for y). Our own
+// GenerateVertices() below is a pointy-top hexagon (vertex 0 at angle 30°,
+// so vertices land at top/bottom rather than left/right). Passing this
+// rotation makes raylib's internally-generated hexagon line up
+// vertex-for-vertex with ours, so the untextured fallback fill and the
+// hover outline match the actual hit-test polygon (and the pointy-top
+// artwork) instead of being rotated relative to it.
+inline constexpr float POINTY_TOP_ROTATION_DEG = 60.0f;
 
 HexTile::HexTile(
     int q,
     int r,
     Vector2 center,
     float radius,
+    Vector2 footprint,
     Color shapeColor,
-    Color lineColor) :
-    q(q),
-    r(r),
-    center(center),
-    radius(radius),
-    shapeColor(shapeColor),
-    lineColor(lineColor)
+    Color lineColor)
+    : q(q),
+      r(r),
+      center(center),
+      radius(radius),
+      footprint(footprint),
+      shapeColor(shapeColor),
+      lineColor(lineColor)
 {
     GenerateVertices();
 }
 
 void HexTile::GenerateVertices()
 {
-    for (int i = 0; i < 6; ++i)
+    for (int i = 0; i < 6; i++)
     {
-        constexpr float rotation = 0.0f;
-        float angle = (rotation + i * 60.0f) * PI / 180.0f;
+        // +30 degrees puts vertices at the top/bottom (pointy-top) instead
+        // of left/right (flat-top).
+        float angle = (60.0f * i + 30.0f) * DEG2RAD;
 
-        vertices[i] = {
-            center.x + std::cos(angle) * radius,
-            center.y + std::sin(angle) * radius
+        vertices[i] =
+        {
+            center.x + cosf(angle) * radius,
+            center.y + sinf(angle) * radius
         };
     }
 }
@@ -38,7 +52,7 @@ bool HexTile::ContainsPoint(Vector2 point) const
     bool hasPositive = false;
     bool hasNegative = false;
 
-    for (int i = 0; i < 6; ++i)
+    for (int i = 0; i < 6; i++)
     {
         const Vector2& a = vertices[i];
         const Vector2& b = vertices[(i + 1) % 6];
@@ -47,8 +61,11 @@ bool HexTile::ContainsPoint(Vector2 point) const
             (b.x - a.x) * (point.y - a.y) -
             (b.y - a.y) * (point.x - a.x);
 
-        if (cross > 0.0f) hasPositive = true;
-        if (cross < 0.0f) hasNegative = true;
+        if (cross > 0.0f)
+            hasPositive = true;
+
+        if (cross < 0.0f)
+            hasNegative = true;
 
         if (hasPositive && hasNegative)
             return false;
@@ -57,29 +74,34 @@ bool HexTile::ContainsPoint(Vector2 point) const
     return true;
 }
 
-void HexTile::Draw(bool isHovered) const
+void HexTile::Draw(bool hovered) const
 {
-    Color hovered = isHovered ? RED : shapeColor;
-    DrawPoly(center, 6, radius, 0.0f, hovered);
-    DrawPolyLines(center, 6, radius, 0.0f, lineColor);
-}
-
-void HexTile::DrawSprite(const Texture2D& sprite, Rectangle source) const
-{
-    if (source.width == 0.0f || source.height == 0.0f)
+    if (type && type->texture.id != 0)
     {
-        DrawTexture(sprite,
-                    static_cast<int>(center.x - sprite.width * 0.5f),
-                    static_cast<int>(center.y - sprite.height * 0.5f),
-                    WHITE);
+        // Anchor using the true hex footprint, not the full texture size.
+        // Beveled/isometric tile art is often taller than the actual hex
+        // (extra height for a "side face" below it), so the hex's visual
+        // center sits above the image's geometric center. Centering on
+        // the full texture would shift every tile upward by half that
+        // bevel height. footprint.x/y == 0 means "no footprint supplied,
+        // assume the hex fills the texture" for plain (non-beveled) art.
+        const float footW = (footprint.x > 0.0f) ? footprint.x : static_cast<float>(type->texture.width);
+        const float footH = (footprint.y > 0.0f) ? footprint.y : static_cast<float>(type->texture.height);
+
+        const float offsetX = footW * 0.5f;
+        const float offsetY = footH * 0.5f;
+
+        DrawTexture(
+            type->texture,
+            (int)(center.x - offsetX),
+            (int)(center.y - offsetY),
+            WHITE);
+
+        if (hovered)
+            DrawPolyLines(center, 6, radius, POINTY_TOP_ROTATION_DEG, RED);
+
         return;
     }
 
-    Rectangle destination{
-        center.x - source.width * 0.5f,
-        center.y - source.height * 0.5f,
-        source.width,
-        source.height
-    };
-    DrawTexturePro(sprite, source, destination, Vector2{0.0f, 0.0f}, 0.0f, WHITE);
+    DrawPoly(center, 6, radius, POINTY_TOP_ROTATION_DEG, hovered ? RED : shapeColor);
 }

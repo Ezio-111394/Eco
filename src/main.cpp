@@ -18,6 +18,8 @@ void UpdateDrawFrame()
 
 int main()
 {
+    TraceLog(LOG_INFO, "Working dir: %s", GetWorkingDirectory());
+
     InitWindow(1080, 920, "Web Test");
     InitGame();
 
