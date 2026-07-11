@@ -32,7 +32,7 @@ void UpdateDrawFrame()
 }
 
 void MainMenu(){
-    Rectangle btnBounds = {250, 600, 250+192, 600+64};
+    Rectangle btnBounds = {250, 600, 192, 64};
     Vector2 mousePoint = GetMousePosition();
 
     ClearBackground(BLACK);
