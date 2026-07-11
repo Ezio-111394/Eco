@@ -8,6 +8,7 @@
 #endif
 
 bool paused = false;
+bool game_started = false;
 
 void UpdateDrawFrame()
 {
@@ -29,6 +30,18 @@ void UpdateDrawFrame()
     EndDrawing();
 }
 
+void MainMenu(){
+    ClearBackground(BLACK);
+
+    if (IsKeyPressed(KEY_SPACE)){
+        game_started = true;
+    }
+
+    BeginDrawing();
+        DrawText("Push Spacebar to start", 110, 300, 40, WHITE);
+    EndDrawing();
+}
+
 
 int main()
 {
@@ -44,7 +57,11 @@ int main()
 #else
     while (!WindowShouldClose())
     {
-        UpdateDrawFrame();
+        if (!game_started){
+            MainMenu();
+        } else {
+            UpdateDrawFrame();
+        }
     }
 #endif
     UnloadGame();
