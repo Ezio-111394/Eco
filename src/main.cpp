@@ -7,6 +7,7 @@
 #include <emscripten/emscripten.h>
 #endif
 
+bool in_credits = false;
 bool paused = false;
 bool game_started = false;
 
@@ -31,14 +32,33 @@ void UpdateDrawFrame()
 }
 
 void MainMenu(){
+    Rectangle btnBounds = {250, 600, 250+192, 600+64};
+    Vector2 mousePoint = GetMousePosition();
+
     ClearBackground(BLACK);
 
     if (IsKeyPressed(KEY_SPACE)){
         game_started = true;
     }
 
+    if (IsMouseButtonPressed(MOUSE_BUTTON_LEFT) and CheckCollisionPointRec(mousePoint, btnBounds)){
+        in_credits = true;
+    }
+
     BeginDrawing();
-        DrawText("Push Spacebar to start", 110, 300, 40, WHITE);
+        if (in_credits){
+
+            if (IsKeyPressed(KEY_ESCAPE)){
+                in_credits = false;
+            }
+
+            DrawText("Credits", 110, 100, 40, WHITE);
+        } else {
+            DrawTexture(LoadTexture("resources/Sprites/Kenney/UIPack/PNG/Green/Default/button_rectangle_depth_gradient.png"), 250, 600, WHITE);
+            DrawText("Credits", 270, 610, 40, WHITE);
+
+            DrawText("Push Spacebar to start", 110, 300, 40, WHITE);
+        }
     EndDrawing();
 }
 
