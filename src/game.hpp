@@ -2,7 +2,9 @@
 
 #include "raylib.h"
 
-void InitGame();
+#include <cstdint>
+
+void InitGame(std::uint32_t seed = 12345u);
 void UpdateGame();
 void DrawGame();
 void UnloadGame();
@@ -15,3 +17,4 @@ enum class CoverTerrain
 };
 
 const Texture2D* GetCoverTerrainSprite(CoverTerrain terrainType);
+std::uint32_t GetGameSeed();
