@@ -1,89 +1,133 @@
-﻿#include <iostream>
-
 #include "game.hpp"
 #include "raylib.h"
+#include "UI/CoverUI.hpp"
+#include "UI/PauseUI.hpp"
 
 #if defined(PLATFORM_WEB)
 #include <emscripten/emscripten.h>
 #endif
 
-bool in_credits = false;
-bool paused = false;
-bool game_started = false;
+namespace
+{
+enum class GameScreen
+{
+    MainMenu,
+    Playing,
+    Paused,
+    Credits
+};
+
+GameScreen currentScreen = GameScreen::MainMenu;
+CoverUI coverUI;
+PauseUI pauseUI;
+
+void ResetGame()
+{
+    UnloadGame();
+    InitGame();
+}
+
+void HandleCoverAction(CoverAction action)
+{
+    switch (action)
+    {
+    case CoverAction::Start:
+        currentScreen = GameScreen::Playing;
+        break;
+    case CoverAction::Credits:
+        currentScreen = GameScreen::Credits;
+        break;
+    case CoverAction::Back:
+        currentScreen = GameScreen::MainMenu;
+        break;
+    case CoverAction::None:
+        break;
+    }
+}
+
+void HandlePauseAction(PauseAction action)
+{
+    switch (action)
+    {
+    case PauseAction::Resume:
+        currentScreen = GameScreen::Playing;
+        break;
+    case PauseAction::Restart:
+        ResetGame();
+        currentScreen = GameScreen::Playing;
+        break;
+    case PauseAction::Home:
+        ResetGame();
+        currentScreen = GameScreen::MainMenu;
+        break;
+    case PauseAction::None:
+        break;
+    }
+}
+}
 
 void UpdateDrawFrame()
 {
-    if (IsKeyPressed(KEY_ESCAPE)){
-        std::cout << "Paused";
-        paused = !paused;
-    }
-
-    if (!paused){
-        UpdateGame();
+    switch (currentScreen)
+    {
+    case GameScreen::MainMenu:
+        HandleCoverAction(coverUI.Update(false));
+        break;
+    case GameScreen::Credits:
+        HandleCoverAction(coverUI.Update(true));
+        break;
+    case GameScreen::Playing:
+        if (IsKeyPressed(KEY_ESCAPE))
+            currentScreen = GameScreen::Paused;
+        else
+            UpdateGame();
+        break;
+    case GameScreen::Paused:
+        HandlePauseAction(pauseUI.Update());
+        break;
     }
 
     BeginDrawing();
+    switch (currentScreen)
+    {
+    case GameScreen::MainMenu:
+        coverUI.Draw(false, {
+            GetCoverTerrainSprite(CoverTerrain::E),
+            GetCoverTerrainSprite(CoverTerrain::C),
+            GetCoverTerrainSprite(CoverTerrain::O)});
+        break;
+    case GameScreen::Credits:
+        coverUI.Draw(true, {
+            GetCoverTerrainSprite(CoverTerrain::E),
+            GetCoverTerrainSprite(CoverTerrain::C),
+            GetCoverTerrainSprite(CoverTerrain::O)});
+        break;
+    case GameScreen::Playing:
         DrawGame();
-
-        if (paused){
-            DrawText("Paused", 300, 300, 40, WHITE);
-        }
+        break;
+    case GameScreen::Paused:
+        DrawGame();
+        pauseUI.Draw();
+        break;
+    }
     EndDrawing();
 }
-
-void MainMenu(){
-    Rectangle btnBounds = {250, 600, 192, 64};
-    Vector2 mousePoint = GetMousePosition();
-
-    ClearBackground(BLACK);
-
-    if (IsKeyPressed(KEY_SPACE)){
-        game_started = true;
-    }
-
-    if (IsMouseButtonPressed(MOUSE_BUTTON_LEFT) and CheckCollisionPointRec(mousePoint, btnBounds)){
-        in_credits = true;
-    }
-
-    BeginDrawing();
-        if (in_credits){
-
-            if (IsKeyPressed(KEY_ESCAPE)){
-                in_credits = false;
-            }
-
-            DrawText("Credits", 110, 100, 40, WHITE);
-        } else {
-            DrawTexture(LoadTexture("resources/Sprites/Kenney/UIPack/PNG/Green/Default/button_rectangle_depth_gradient.png"), 250, 600, WHITE);
-            DrawText("Credits", 270, 610, 40, WHITE);
-
-            DrawText("Push Spacebar to start", 110, 300, 40, WHITE);
-        }
-    EndDrawing();
-}
-
 
 int main()
 {
     TraceLog(LOG_INFO, "Working dir: %s", GetWorkingDirectory());
 
     InitWindow(720, 720, "Eco");
-    InitGame();
-
     SetExitKey(KEY_NULL);
+    InitGame();
 
 #ifdef PLATFORM_WEB
     emscripten_set_main_loop(UpdateDrawFrame, 60, 1);
 #else
     while (!WindowShouldClose())
-    {
-        if (!game_started){
-            MainMenu();
-        } else {
-            UpdateDrawFrame();
-        }
-    }
+        UpdateDrawFrame();
 #endif
+
     UnloadGame();
     CloseWindow();
     return 0;
