@@ -79,7 +79,7 @@ void CoverUI::Draw(bool showingCredits, CoverTerrainTiles terrainTiles) const
         DrawText("Built with raylib", GetScreenWidth() / 2 - MeasureText("Built with raylib", 20) / 2,
                  310, 20, Color{31, 91, 65, 255});
 
-        DrawText("Coding by Ezio422", GetScreenWidth() / 2 - MeasureText("Coding by Ezio422", 20) / 2,
+        DrawText("Coding by Ezio42", GetScreenWidth() / 2 - MeasureText("Coding by Ezio42", 20) / 2,
                  360, 20, Color{31, 91, 65, 255});
 
         DrawText("Publishing by Dfasole83", GetScreenWidth() / 2 - MeasureText("Publishing by Dfasole83", 20) / 2,
