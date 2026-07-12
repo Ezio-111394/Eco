@@ -1,32 +1,37 @@
-﻿#include "AssetsManager.h"
+#include "AssetsManager.h"
 
 AssetsManager::AssetsManager()
 {
      LoadSpriteSheet();
 }
 
+AssetsManager::~AssetsManager()
+{
+     UnloadSpriteSheet();
+}
+
 void AssetsManager::LoadSpriteSheet()
 {
-     birdSheet = LoadTexture("resources/bird_1_bluejay.png");
-     bunnySheet = LoadTexture("resources/bunnysheet5.png");
-     catratdogSheet = LoadTexture("resources/lpccatratdog_0.png");
-     plantSheet = LoadTexture("resources/plant repack_2.png");
-     terrainSheet = LoadTexture("resources/terrain.png");
+     spriteSheets[SpriteSheetType::Bird] = LoadTexture("resources/bird_1_bluejay.png");
+     spriteSheets[SpriteSheetType::Bunny] = LoadTexture("resources/bunnysheet5.png");
+     spriteSheets[SpriteSheetType::CatRatDog] = LoadTexture("resources/lpccatratdog_0.png");
+     spriteSheets[SpriteSheetType::Plant] = LoadTexture("resources/plant repack_2.png");
+     spriteSheets[SpriteSheetType::HexBuildings] = LoadTexture("resources/Sprites/Kenney/HexagonPack/Spritesheets/hexagonBuildings_sheet.png");
+     spriteSheets[SpriteSheetType::HexObjects] = LoadTexture("resources/Sprites/Kenney/HexagonPack/Spritesheets/hexagonObjects_sheet.png");
+     spriteSheets[SpriteSheetType::HexTerrain] = LoadTexture("resources/Sprites/Kenney/HexagonPack/Spritesheets/hexagonTerrain_sheet.png");
 }
 
 void AssetsManager::UnloadSpriteSheet()
 {
-     if (birdSheet.id != 0) UnloadTexture(birdSheet);
-     if (bunnySheet.id != 0) UnloadTexture(bunnySheet);
-     if (catratdogSheet.id != 0) UnloadTexture(catratdogSheet);
-     if (plantSheet.id != 0) UnloadTexture(plantSheet);
-     if (terrainSheet.id != 0) UnloadTexture(terrainSheet);
+     for (auto& [type, sheet] : spriteSheets)
+     {
+          if (sheet.id != 0)
+               UnloadTexture(sheet);
 
-     birdSheet = {};
-     bunnySheet = {};
-     catratdogSheet = {};
-     plantSheet = {};
-     terrainSheet = {};
+          sheet = {};
+     }
+
+     spriteSheets.clear();
 }
 
 Texture2D AssetsManager::LoadSprite(const Texture2D& sheet, Rectangle source) const
@@ -41,10 +46,7 @@ Texture2D AssetsManager::LoadSprite(const Texture2D& sheet, Rectangle source) co
      return sprite;
 }
 
-const Texture2D& AssetsManager::GetBunnySheet() const
+const Texture2D& AssetsManager::GetSpriteSheet(SpriteSheetType type) const
 {
-     return bunnySheet;
+     return spriteSheets.at(type);
 }
-
-
-

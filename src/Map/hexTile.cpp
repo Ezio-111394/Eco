@@ -1,6 +1,7 @@
 ﻿#include "hexTile.hpp"
 
 #include <cmath>
+#include "../Sprite/terrain.h"
 
 // raylib's DrawPoly/DrawPolyLines place vertex 0 at the BOTTOM when
 // rotation = 0 (it parametrizes with sin for x / cos for y). Our own
@@ -74,9 +75,9 @@ bool HexTile::ContainsPoint(Vector2 point) const
     return true;
 }
 
-void HexTile::Draw(bool hovered) const
+void HexTile::Draw(bool hovered, const Terrain* terrain) const
 {
-    if (type && type->texture.id != 0)
+    if (type && terrain)
     {
         // Anchor using the true hex footprint, not the full texture size.
         // Beveled/isometric tile art is often taller than the actual hex
@@ -85,17 +86,13 @@ void HexTile::Draw(bool hovered) const
         // the full texture would shift every tile upward by half that
         // bevel height. footprint.x/y == 0 means "no footprint supplied,
         // assume the hex fills the texture" for plain (non-beveled) art.
-        const float footW = (footprint.x > 0.0f) ? footprint.x : static_cast<float>(type->texture.width);
-        const float footH = (footprint.y > 0.0f) ? footprint.y : static_cast<float>(type->texture.height);
-
-        const float offsetX = footW * 0.5f;
-        const float offsetY = footH * 0.5f;
-
-        DrawTexture(
-            type->texture,
-            (int)(center.x - offsetX),
-            (int)(center.y - offsetY),
-            WHITE);
+        const Texture2D& sprite = terrain->GetSprite(*type);
+        const float footW = footprint.x > 0.0f ? footprint.x : static_cast<float>(sprite.width);
+        const float footH = footprint.y > 0.0f ? footprint.y : static_cast<float>(sprite.height);
+        DrawTexturePro(sprite,
+            {0.0f, 0.0f, static_cast<float>(sprite.width), static_cast<float>(sprite.height)},
+            {center.x, center.y, footW, footH}, {footW * 0.5f, footH * 0.5f},
+            0.0f, hovered ? GOLD : WHITE);
 
         if (hovered)
             DrawPolyLines(center, 6, radius, POINTY_TOP_ROTATION_DEG, RED);

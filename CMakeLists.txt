@@ -7,18 +7,22 @@ set(CMAKE_CXX_EXTENSIONS OFF)
 
 include(FetchContent)
 
+if (MSVC)
+    set(ENV{VSLANG} "1033")
+    set_property(GLOBAL PROPERTY RULE_LAUNCH_COMPILE "${CMAKE_COMMAND} -E env VSLANG=1033")
+    set_property(GLOBAL PROPERTY RULE_LAUNCH_LINK "${CMAKE_COMMAND} -E env VSLANG=1033")
+endif ()
+
 # ====================== Platform detection ======================
-if (WIN32 OR CMAKE_SYSTEM_NAME STREQUAL "Windows")
+# Check Emscripten before WIN32.  When configuring from a Windows host the
+# Emscripten toolchain can leave WIN32 true, which previously selected the
+# native branch and produced Eco.js/Eco.wasm instead of index.html.
+if (EMSCRIPTEN OR CMAKE_SYSTEM_NAME STREQUAL "Emscripten")
+    set(PLATFORM_WEB ON)
+    message(STATUS "=== Building for WebAssembly (Emscripten) ===")
+elseif (WIN32 OR CMAKE_SYSTEM_NAME STREQUAL "Windows")
     set(PLATFORM_WINDOWS ON)
     message(STATUS "=== Building for Windows (native or cross) ===")
-elseif (EMSCRIPTEN)
-    set(PLATFORM_WEB ON)
-    set(EMSCRIPTEN_PTHREADS_COMPILER_FLAGS "-pthread")
-    set(EMSCRIPTEN_PTHREADS_LINKER_FLAGS "${EMSCRIPTEN_PTHREADS_COMPILER_FLAGS}")
-    string(APPEND CMAKE_C_FLAGS " ${EMSCRIPTEN_PTHREADS_COMPILER_FLAGS}")
-    string(APPEND CMAKE_CXX_FLAGS " ${EMSCRIPTEN_PTHREADS_COMPILER_FLAGS}")
-    string(APPEND CMAKE_EXE_LINKER_FLAGS " ${EMSCRIPTEN_PTHREADS_LINKER_FLAGS}")
-    message(STATUS "=== Building for WebAssembly (Emscripten) ===")
 else ()
     set(PLATFORM_WEB OFF)
     message(STATUS "=== Building for Linux/macOS ===")
@@ -72,16 +76,67 @@ FetchContent_MakeAvailable(raylib)
 # =============================================
 # Your executable
 # =============================================
-add_executable(${PROJECT_NAME}
-        src/main.cpp
-        src/game.cpp
-        src/Map/hexTile.hpp
-        src/Map/hexMap.cpp
-        src/Map/hexTile.cpp
-        src/AssetsManager.cpp
-        src/Sprite/animal.cpp
-        src/Sprite/plants.cpp
-        src/Sprite/rabbit.cpp
+file(GLOB_RECURSE PROJECT_COMMON_SOURCES CONFIGURE_DEPENDS
+        "${CMAKE_SOURCE_DIR}/src/*.cpp"
+        "${CMAKE_SOURCE_DIR}/src/*.h"
+        "${CMAKE_SOURCE_DIR}/src/*.hpp"
+)
+
+list(FILTER PROJECT_COMMON_SOURCES EXCLUDE REGEX "[/\\]src[/\\]Test[/\\]")
+list(REMOVE_ITEM PROJECT_COMMON_SOURCES
+        "${CMAKE_SOURCE_DIR}/src/main.cpp"
+)
+
+file(GLOB_RECURSE PROJECT_TEST_SOURCES CONFIGURE_DEPENDS
+        "${CMAKE_SOURCE_DIR}/src/Test/*.cpp"
+        "${CMAKE_SOURCE_DIR}/src/Test/*.h"
+        "${CMAKE_SOURCE_DIR}/src/Test/*.hpp"
+)
+
+# The current map implementation is shared by the game and the test entry,
+# even though these files still live under src/Test.
+list(APPEND PROJECT_COMMON_SOURCES
+        "${CMAKE_SOURCE_DIR}/src/Test/map.cpp"
+        "${CMAKE_SOURCE_DIR}/src/Test/map.h"
+        "${CMAKE_SOURCE_DIR}/src/Test/tile.cpp"
+        "${CMAKE_SOURCE_DIR}/src/Test/tile.hpp"
+        "${CMAKE_SOURCE_DIR}/src/Test/TileType.cpp"
+        "${CMAKE_SOURCE_DIR}/src/Test/TileType.h"
+)
+list(REMOVE_ITEM PROJECT_TEST_SOURCES
+        "${CMAKE_SOURCE_DIR}/src/Test/Test.cpp"
+        "${CMAKE_SOURCE_DIR}/src/Test/map.cpp"
+        "${CMAKE_SOURCE_DIR}/src/Test/map.h"
+        "${CMAKE_SOURCE_DIR}/src/Test/tile.cpp"
+        "${CMAKE_SOURCE_DIR}/src/Test/tile.hpp"
+        "${CMAKE_SOURCE_DIR}/src/Test/TileType.cpp"
+        "${CMAKE_SOURCE_DIR}/src/Test/TileType.h"
+)
+
+add_library(${PROJECT_NAME}_common STATIC ${PROJECT_COMMON_SOURCES})
+target_link_libraries(${PROJECT_NAME}_common PUBLIC raylib)
+target_include_directories(${PROJECT_NAME}_common PUBLIC "${CMAKE_SOURCE_DIR}/src")
+
+add_executable(${PROJECT_NAME} "${CMAKE_SOURCE_DIR}/src/main.cpp")
+
+add_executable(${PROJECT_NAME}_test
+        "${CMAKE_SOURCE_DIR}/src/Test/Test.cpp"
+        ${PROJECT_TEST_SOURCES}
+)
+
+target_compile_options(${PROJECT_NAME} PRIVATE
+        $<$<CXX_COMPILER_ID:MSVC>:/utf-8>
+)
+
+target_compile_options(${PROJECT_NAME}_test PRIVATE
+        $<$<CXX_COMPILER_ID:MSVC>:/utf-8>
+)
+
+source_group(TREE "${CMAKE_SOURCE_DIR}/src" PREFIX "src" FILES
+        ${PROJECT_COMMON_SOURCES}
+        ${PROJECT_TEST_SOURCES}
+        "${CMAKE_SOURCE_DIR}/src/main.cpp"
+        "${CMAKE_SOURCE_DIR}/src/Test/Test.cpp"
 )
 
 
@@ -99,7 +154,11 @@ add_executable(${PROJECT_NAME}
 
 
 target_link_libraries(${PROJECT_NAME} PRIVATE
-        raylib
+        ${PROJECT_NAME}_common
+)
+
+target_link_libraries(${PROJECT_NAME}_test PRIVATE
+        ${PROJECT_NAME}_common
 )
 
 
@@ -110,13 +169,24 @@ set_target_properties(${PROJECT_NAME} PROPERTIES
         RUNTIME_OUTPUT_DIRECTORY_RELEASE "${CMAKE_BINARY_DIR}"
 )
 
+set_target_properties(${PROJECT_NAME}_test PROPERTIES
+        RUNTIME_OUTPUT_DIRECTORY "${CMAKE_BINARY_DIR}"
+        RUNTIME_OUTPUT_DIRECTORY_DEBUG "${CMAKE_BINARY_DIR}"
+        RUNTIME_OUTPUT_DIRECTORY_RELEASE "${CMAKE_BINARY_DIR}"
+)
+
 # =============================================
 # Platform-specific settings
 # =============================================
 if (PLATFORM_WEB)
     target_compile_definitions(${PROJECT_NAME} PRIVATE PLATFORM_WEB)
+    target_compile_definitions(${PROJECT_NAME}_test PRIVATE PLATFORM_WEB)
     set_target_properties(${PROJECT_NAME} PROPERTIES
             OUTPUT_NAME "index"
+            SUFFIX ".html"
+    )
+    set_target_properties(${PROJECT_NAME}_test PROPERTIES
+            OUTPUT_NAME "test"
             SUFFIX ".html"
     )
 
@@ -125,10 +195,24 @@ if (PLATFORM_WEB)
             -sASSERTIONS=1
             -sWASM=1
             -sASYNCIFY
-            -sALLOW_MEMORY_GROWTH=1
+            # WebGL texImage2D rejects views backed by a resizable ArrayBuffer
+            # in some browsers. Keep the heap fixed; 256 MB is reserved below.
+            -sALLOW_MEMORY_GROWTH=0
             -sINITIAL_MEMORY=256MB
             -sTOTAL_STACK=64MB
-            -sPTHREAD_POOL_SIZE=5
+            -sNO_EXIT_RUNTIME=1
+            --shell-file ${CMAKE_SOURCE_DIR}/shell.html
+            -sEXPORT_NAME="Module"
+            --preload-file ${CMAKE_SOURCE_DIR}/resources@/resources
+    )
+    target_link_options(${PROJECT_NAME}_test PRIVATE
+            -sUSE_GLFW=3
+            -sASSERTIONS=1
+            -sWASM=1
+            -sASYNCIFY
+            -sALLOW_MEMORY_GROWTH=0
+            -sINITIAL_MEMORY=256MB
+            -sTOTAL_STACK=64MB
             -sNO_EXIT_RUNTIME=1
             --shell-file ${CMAKE_SOURCE_DIR}/shell.html
             -sEXPORT_NAME="Module"
@@ -138,8 +222,10 @@ if (PLATFORM_WEB)
 else () # Native desktop
     if (APPLE)
         target_link_libraries(${PROJECT_NAME} PRIVATE "-framework IOKit -framework Cocoa -framework OpenGL")
+        target_link_libraries(${PROJECT_NAME}_test PRIVATE "-framework IOKit -framework Cocoa -framework OpenGL")
     elseif (UNIX AND NOT WIN32) # Linux
         target_link_libraries(${PROJECT_NAME} PRIVATE m pthread dl)
+        target_link_libraries(${PROJECT_NAME}_test PRIVATE m pthread dl)
     elseif (WIN32 OR CMAKE_SYSTEM_NAME STREQUAL "Windows")
         if (CMAKE_CROSSCOMPILING AND CMAKE_SYSTEM_NAME STREQUAL "Windows")
             set(CMAKE_EXE_LINKER_FLAGS
@@ -148,6 +234,11 @@ else () # Native desktop
         endif ()
 
         target_link_libraries(${PROJECT_NAME} PRIVATE
+                opengl32
+                gdi32
+                winmm
+        )
+        target_link_libraries(${PROJECT_NAME}_test PRIVATE
                 opengl32
                 gdi32
                 winmm
@@ -165,6 +256,7 @@ add_custom_target(copy_resources ALL
 
 # Force your main app to wait for this task
 add_dependencies(${PROJECT_NAME} copy_resources)
+add_dependencies(${PROJECT_NAME}_test copy_resources)
 
 # ====================== Post-Fetch fixes for MinGW ======================
 if (CMAKE_CROSSCOMPILING AND CMAKE_SYSTEM_NAME STREQUAL "Windows")

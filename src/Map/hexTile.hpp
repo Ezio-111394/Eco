@@ -6,6 +6,8 @@
 
 #include "hexTileType.hpp"
 
+class Terrain;
+
 class HexTile
 {
 public:
@@ -22,7 +24,7 @@ public:
         Color shapeColor = LIGHTGRAY,
         Color lineColor = BLACK);
 
-    void Draw(bool hovered = false) const;
+    void Draw(bool hovered = false, const Terrain* terrain = nullptr) const;
 
     bool ContainsPoint(Vector2 point) const;
 

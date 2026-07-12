@@ -4,17 +4,9 @@
 #include <unordered_map>
 #include <vector>
 
-#include "animal.h"
+#include "animal.hpp"
 
 class AssetsManager;
-
-enum Direction
-{
-    Left,
-    Right,
-    Up,
-    Down
-};
 
 class Rabbit : public animal
 {

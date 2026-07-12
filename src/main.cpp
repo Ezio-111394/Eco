@@ -1,6 +1,6 @@
 ﻿#include <iostream>
 
-#include "game.h"
+#include "game.hpp"
 #include "raylib.h"
 
 #if defined(PLATFORM_WEB)
@@ -20,7 +20,7 @@ int main()
 {
     TraceLog(LOG_INFO, "Working dir: %s", GetWorkingDirectory());
 
-    InitWindow(1080, 920, "Web Test");
+    InitWindow(720, 720, "Eco");
     InitGame();
 
 #ifdef PLATFORM_WEB

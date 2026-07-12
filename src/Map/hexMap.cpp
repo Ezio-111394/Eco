@@ -1,166 +1,165 @@
-﻿#include "hexMap.hpp"
-#include "hexTile.hpp"
-
-#include "raymath.h"
 #include "stb_perlin.h"
 
+#include "hexMap.hpp"
+#include "../Sprite/terrain.h"
+
 #include <algorithm>
-#include <cmath>
+#include <fstream>
+#include <regex>
 
-HexMap::HexMap(
-    int x,
-    int y,
-    float tileRadius,
-    Vector2 tileStep,
-    Vector2 hexFootprint,
-    Vector2 startPos,
-    Color even,
-    Color odd)
-    : x(x),
-      y(y),
-      tileRadius(tileRadius),
-      tileStep(tileStep),
-      hexFootprint(hexFootprint),
-      startPos(startPos),
-      evenColor(even),
-      oddColor(odd)
+namespace
 {
-    // Load terrain types
-    terrainTypes.emplace_back(
-        "Water",
-        0,
-        "resources/Sprites/Kenney/HexagonTile/Tiles/tileWater.png",
-        false,
-        999.0f);
+enum TerrainKind { Dirt, Grass, Sand, Stone, Mars };
 
-    terrainTypes.emplace_back(
-        "Sand",
-        1,
-        "resources/Sprites/Kenney/HexagonTile/Tiles/tileSand.png");
+std::string TerrainId(const std::string& prefix, int index)
+{
+    return prefix + "_" + (index < 10 ? "0" : "") + std::to_string(index) + ".png";
+}
 
-    terrainTypes.emplace_back(
-        "Grass",
-        2,
-        "resources/Sprites/Kenney/HexagonTile/Tiles/tileGrass.png");
+std::string AttributeString(const std::string& line, const char* name)
+{
+    const std::regex pattern(std::string(name) + "=\"([^\"]+)\"");
+    std::smatch match;
+    return std::regex_search(line, match, pattern) ? match[1].str() : std::string{};
+}
 
-    terrainTypes.emplace_back(
-        "Rock",
-        3,
-        "resources/Sprites/Kenney/HexagonTile/Tiles/tileRock.png");
+float AttributeFloat(const std::string& line, const char* name)
+{
+    const std::string value = AttributeString(line, name);
+    return value.empty() ? 0.0f : std::stof(value);
+}
 
-    terrainTypes.emplace_back(
-        "Snow",
-        4,
-        "resources/Sprites/Kenney/HexagonTile/Tiles/tileSnow.png");
+int TerrainKindFromXmlX(float x)
+{
+    switch (std::clamp(static_cast<int>(x / 122.0f), 0, 4))
+    {
+    case 0: return Dirt;
+    case 1: return Grass;
+    case 2: return Sand;
+    case 3: return Mars;
+    default: return Stone;
+    }
+}
 
+Color TerrainColor(int kind)
+{
+    constexpr Color mars{181, 91, 56, 255};
+    const Color colors[] = {BROWN, DARKGREEN, BEIGE, GRAY, mars};
+    return colors[std::clamp(kind, 0, 4)];
+}
+}
+
+HexMap::HexMap(int x, int y, float tileRadius, Vector2 tileStep,
+               Vector2 hexFootprint, Vector2 startPos, Color even, Color odd,
+               float buildingWeight, float terrainWeight)
+    : x(x), y(y), tileRadius(tileRadius), tileStep(tileStep),
+      hexFootprint(hexFootprint), startPos(startPos), evenColor(even),
+      oddColor(odd), buildingWeight(buildingWeight), terrainWeight(terrainWeight)
+{
+    InitTerrainTypes();
     Generate(even, odd);
 }
 
-HexMap::~HexMap() = default;
+void HexMap::InitTerrainTypes()
+{
+    AddTerrainGroup(Dirt, "Dirt", "dirt", 0, 1.0f);
+    AddTerrainGroup(Grass, "Grass", "grass", 1, 1.0f);
+    AddTerrainGroup(Sand, "Sand", "sand", 2, 1.2f);
+    AddTerrainGroup(Stone, "Stone", "stone", 3, 1.5f);
+    AddTerrainGroup(Mars, "Mars", "mars", 4, 1.4f);
+    AddSpriteGroup("Building", HexTileType::Terrain::HexBuildings,
+        "resources/Sprites/Kenney/HexagonPack/Spritesheets/hexagonBuildings_sheet.xml", 0, 1.0f);
+}
+
+void HexMap::AddTerrainGroup(int kind, const std::string& name,
+                             const std::string& prefix, int height, float cost)
+{
+    for (int i = 1; i <= 19; ++i)
+        terrainTypes[kind].emplace_back(name, height,
+            HexTileType::Terrain::HexTerrain, TerrainId(prefix, i), true, cost);
+}
+
+void HexMap::AddSpriteGroup(const std::string& name, HexTileType::Terrain terrain,
+                            const char* xmlPath, int height, float cost)
+{
+    std::ifstream file(xmlPath);
+    std::string line;
+    while (std::getline(file, line))
+    {
+        if (line.find("<SubTexture") == std::string::npos) continue;
+        const std::string id = AttributeString(line, "name");
+        const float width = AttributeFloat(line, "width");
+        const float imageHeight = AttributeFloat(line, "height");
+        if (!id.empty() && width > 0.0f && imageHeight > 0.0f)
+            buildingTypes[TerrainKindFromXmlX(AttributeFloat(line, "x"))]
+                .emplace_back(name, height, terrain, id, true, cost);
+    }
+}
+
+std::vector<HexTileType>& HexMap::ChooseSpritePool(int kind, float noise)
+{
+    const float total = buildingWeight + terrainWeight;
+    if (total > 0.0f && noise < buildingWeight / total && !buildingTypes[kind].empty())
+        return buildingTypes[kind];
+    return terrainTypes[kind];
+}
 
 Vector2 HexMap::HexCenter(int q, int r) const
 {
-    // Pointy-top hex layout, "odd-r" row offset (redblobgames terminology).
-    // Columns (q) are spaced by the full tileStep.x; rows (r) are the
-    // compressed axis (tileStep.y is normally ~0.75 * hex height for a
-    // pointy-top hex), and odd ROWS are shifted right by half a column
-    // step -- the opposite axis pairing from flat-top layouts. tileStep
-    // is an exact pixel stride (see hexMap.hpp comment) rather than
-    // something derived from tileRadius -- stylized tile art rarely
-    // matches a mathematically perfect hexagon's footprint, and even tiny
-    // mismatches compound across the grid into a moiré/fan pattern. Using
-    // the real pixel stride removes that entirely.
-    return
-    {
-        startPos.x + q * tileStep.x
-            + ((r & 1) ? tileStep.x * 0.5f : 0.0f),
-        startPos.y + r * tileStep.y
-    };
+    return {startPos.x + q * tileStep.x + ((r & 1) ? tileStep.x * 0.5f : 0.0f),
+            startPos.y + r * tileStep.y};
 }
 
 void HexMap::Generate(Color even, Color odd)
 {
     tiles.clear();
-
-    constexpr float noiseScale = 0.08f;
-
-    for (int i = 0; i < x; i++)
+    constexpr float scale = 0.13f;
+    for (int q = 0; q < x; ++q)
+    for (int r = 0; r < y; ++r)
     {
-        for (int j = 0; j < y; j++)
+        float terrainNoise = (stb_perlin_noise3(q * scale, r * scale, 0, 0, 0, 0) + 1.0f) * 0.5f;
+        const int kind = std::clamp(static_cast<int>(terrainNoise * TerrainKindCount), 0, TerrainKindCount - 1);
+        tiles.emplace_back(q, r, HexCenter(q, r), tileRadius, hexFootprint,
+                           TerrainColor(kind), BLACK);
+
+        const float poolNoise = (stb_perlin_noise3(q * scale + 71, r * scale + 43, 0, 0, 0, 0) + 1.0f) * 0.5f;
+        auto& pool = ChooseSpritePool(kind, poolNoise);
+        if (!pool.empty())
         {
-            bool evenColumn = (i % 2 == 0);
-
-            Vector2 center = HexCenter(i, j);
-
-            Color tileColor = evenColumn ? even : odd;
-
-            tiles.emplace_back(
-                i,
-                j,
-                center,
-                tileRadius,
-                hexFootprint,
-                tileColor,
-                BLACK);
-
-            HexTile& tile = tiles.back();
-
-            float n = stb_perlin_noise3(
-                i * noiseScale,
-                j * noiseScale,
-                0.0f,
-                0,
-                0,
-                0);
-
-            n = (n + 1.0f) * 0.5f;
-
-            int height = std::clamp(
-                static_cast<int>(n * terrainTypes.size()),
-                0,
-                static_cast<int>(terrainTypes.size()) - 1);
-
-            tile.SetType(&terrainTypes[height]);
+            const float spriteNoise = (stb_perlin_noise3(q * scale + 31, r * scale + 17, 0, 0, 0, 0) + 1.0f) * 0.5f;
+            const int index = std::clamp(static_cast<int>(spriteNoise * pool.size()), 0, static_cast<int>(pool.size()) - 1);
+            tiles.back().SetType(&pool[index]);
         }
     }
 
-    // Rebuild the back-to-front draw order. Beveled/isometric art overlaps
-    // between rows, so tiles must be drawn in ascending screen-Y order
-    // (whatever is visually further "back" drawn first) or a tile's bevel
-    // can end up drawn over a neighbor that should be in front of it.
     drawOrder.resize(tiles.size());
-    for (int i = 0; i < static_cast<int>(tiles.size()); i++)
-        drawOrder[i] = i;
-
-    std::sort(
-        drawOrder.begin(),
-        drawOrder.end(),
-        [this](int a, int b)
-        {
-            if (tiles[a].center.y != tiles[b].center.y)
-                return tiles[a].center.y < tiles[b].center.y;
-            return tiles[a].center.x < tiles[b].center.x;
-        });
+    for (int i = 0; i < static_cast<int>(tiles.size()); ++i) drawOrder[i] = i;
+    std::sort(drawOrder.begin(), drawOrder.end(), [this](int a, int b) {
+        return tiles[a].center.y == tiles[b].center.y
+            ? tiles[a].center.x < tiles[b].center.x
+            : tiles[a].center.y < tiles[b].center.y;
+    });
 }
 
 void HexMap::UpdateHover(Vector2 mousePos)
 {
     hoveredIndex = -1;
+    for (auto it = drawOrder.rbegin(); it != drawOrder.rend(); ++it)
+        if (tiles[*it].ContainsPoint(mousePos)) { hoveredIndex = *it; break; }
+}
 
-    for (int i = 0; i < static_cast<int>(tiles.size()); i++)
-    {
-        if (tiles[i].ContainsPoint(mousePos))
-        {
-            hoveredIndex = i;
-            break;
-        }
-    }
+const HexTile* HexMap::GetTile() const
+{
+    return hoveredIndex >= 0 && hoveredIndex < static_cast<int>(tiles.size())
+        ? &tiles[hoveredIndex] : nullptr;
 }
 
 void HexMap::Draw() const
 {
-    for (int idx : drawOrder)
-    {
-        tiles[idx].Draw(idx == hoveredIndex);
-    }
+    for (int i : drawOrder) tiles[i].Draw(i == hoveredIndex);
+}
+
+void HexMap::Draw(const Terrain& terrain) const
+{
+    for (int i : drawOrder) tiles[i].Draw(i == hoveredIndex, &terrain);
 }
