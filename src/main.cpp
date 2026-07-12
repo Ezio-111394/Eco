@@ -20,11 +20,12 @@ enum class GameScreen
 GameScreen currentScreen = GameScreen::MainMenu;
 CoverUI coverUI;
 PauseUI pauseUI;
+std::uint32_t currentSeed = 12345u;
 
 void ResetGame()
 {
     UnloadGame();
-    InitGame();
+    InitGame(currentSeed);
 }
 
 void HandleCoverAction(CoverAction action)
@@ -32,6 +33,8 @@ void HandleCoverAction(CoverAction action)
     switch (action)
     {
     case CoverAction::Start:
+        currentSeed = coverUI.GetSeed();
+        ResetGame();
         currentScreen = GameScreen::Playing;
         break;
     case CoverAction::Credits:
@@ -107,7 +110,7 @@ void UpdateDrawFrame()
         break;
     case GameScreen::Paused:
         DrawGame();
-        pauseUI.Draw();
+        pauseUI.Draw(currentSeed);
         break;
     }
     EndDrawing();
@@ -119,7 +122,7 @@ int main()
 
     InitWindow(720, 720, "Eco");
     SetExitKey(KEY_NULL);
-    InitGame();
+    InitGame(currentSeed);
 
 #ifdef PLATFORM_WEB
     emscripten_set_main_loop(UpdateDrawFrame, 60, 1);

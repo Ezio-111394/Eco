@@ -1,6 +1,7 @@
 #pragma once
 
 #include <array>
+#include <cstdint>
 #include <string>
 #include <vector>
 
@@ -22,7 +23,8 @@ public:
         Color evenColor = LIGHTGRAY,
         Color oddColor = GRAY,
         float buildingWeight = 1.0f,
-        float terrainWeight = 1.0f);
+        float terrainWeight = 1.0f,
+        std::uint32_t seed = 0);
 
     void UpdateHover(Vector2 mousePos);
     const Tile* GetTile() const;
@@ -56,6 +58,7 @@ private:
     Color OddColor{};
     float buildingWeight = 0.0f;
     float terrainWeight = 0.0f;
+    std::uint32_t seed = 0;
     std::vector<Tile> tiles;
     std::vector<int> drawOrder;
     std::array<std::vector<TileType>, TerrainKindCount> terrainTypes;

@@ -1,5 +1,6 @@
 #include <memory>
 #include <optional>
+#include <cstdint>
 
 #include "game.hpp"
 #include "raylib.h"
@@ -31,6 +32,7 @@ namespace
     std::unique_ptr<PlacementSystem> placementSystem;
     std::unique_ptr<GameUI> gameUI;
     float stability = 100.0f;
+    std::uint32_t gameSeed = 12345u;
 
     void SelectAnimalPlacement(std::size_t index)
     {
@@ -70,8 +72,9 @@ namespace
     }
 }
 
-void InitGame()
+void InitGame(std::uint32_t seed)
 {
+    gameSeed = seed;
     assets_manager = std::make_unique<AssetsManager>();
     terrain = std::make_unique<Terrain>(*assets_manager);
     rabbit = std::make_unique<Rabbit>(*assets_manager);
@@ -99,7 +102,8 @@ void InitGame()
         BROWN,
         DARKBROWN,
         1.0f,
-        2.0f);
+        2.0f,
+        gameSeed);
 }
 
 void UpdateGame()
@@ -168,4 +172,9 @@ const Texture2D* GetCoverTerrainSprite(CoverTerrain terrainType)
     }
 
     return nullptr;
+}
+
+std::uint32_t GetGameSeed()
+{
+    return gameSeed;
 }

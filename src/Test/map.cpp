@@ -98,7 +98,8 @@ Map::Map(
     Color evenColor,
     Color oddColor,
     float buildingWeight,
-    float terrainWeight)
+    float terrainWeight,
+    std::uint32_t seed)
     : unitSize(unitSize),
       tileRadius(tileRadius),
       tileGap({
@@ -121,7 +122,8 @@ Map::Map(
       EvenColor(evenColor),
       OddColor(oddColor),
       buildingWeight(buildingWeight),
-      terrainWeight(terrainWeight)
+      terrainWeight(terrainWeight),
+      seed(seed)
 {
     InitTerrainTypes();
     Generate(EvenColor, OddColor);
@@ -257,18 +259,31 @@ void Map::Generate(Color even, Color odd)
     const int width = static_cast<int>(unitSize.x);
     const int height = static_cast<int>(unitSize.y);
     constexpr float noiseScale = 0.13f;
+    const auto seedOffset = [this](std::uint32_t salt)
+    {
+        std::uint32_t value = seed ^ salt;
+        value ^= value >> 16;
+        value *= 0x7feb352du;
+        value ^= value >> 15;
+        value *= 0x846ca68bu;
+        value ^= value >> 16;
+        return static_cast<float>(value & 0xffffu) / 97.0f;
+    };
+    const float seedX = seedOffset(0x9e3779b9u);
+    const float seedY = seedOffset(0x85ebca6bu);
 
     for (int q = 0; q < width; q++)
     {
         for (int r = 0; r < height; r++)
         {
-            float terrainNoise = stb_perlin_noise3(
-                q * noiseScale,
-                r * noiseScale,
+            float terrainNoise = stb_perlin_noise3_seed(
+                q * noiseScale + seedX,
+                r * noiseScale + seedY,
                 0.0f,
                 0,
                 0,
-                0);
+                0,
+                static_cast<int>(seed & 0xffu));
             terrainNoise = (terrainNoise + 1.0f) * 0.5f;
 
             int terrainKind = std::clamp(
@@ -290,25 +305,27 @@ void Map::Generate(Color even, Color odd)
                 BLACK,
                 0.0f);
 
-            float poolNoise = stb_perlin_noise3(
-                q * noiseScale + 71.0f,
-                r * noiseScale + 43.0f,
+            float poolNoise = stb_perlin_noise3_seed(
+                q * noiseScale + seedX + 71.0f,
+                r * noiseScale + seedY + 43.0f,
                 0.0f,
                 0,
                 0,
-                0);
+                0,
+                static_cast<int>((seed >> 8) & 0xffu));
             poolNoise = (poolNoise + 1.0f) * 0.5f;
 
             std::vector<TileType>& spritePool = ChooseSpritePool(terrainKind, poolNoise);
             if (!spritePool.empty())
             {
-                float spriteNoise = stb_perlin_noise3(
-                    q * noiseScale + 31.0f,
-                    r * noiseScale + 17.0f,
+                float spriteNoise = stb_perlin_noise3_seed(
+                    q * noiseScale + seedX + 31.0f,
+                    r * noiseScale + seedY + 17.0f,
                     0.0f,
                     0,
                     0,
-                    0);
+                    0,
+                    static_cast<int>((seed >> 16) & 0xffu));
                 spriteNoise = (spriteNoise + 1.0f) * 0.5f;
 
                 int typeIndex = std::clamp(
