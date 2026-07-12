@@ -78,6 +78,16 @@ void CoverUI::Draw(bool showingCredits, CoverTerrainTiles terrainTiles) const
                  260, 28, RAYWHITE);
         DrawText("Built with raylib", GetScreenWidth() / 2 - MeasureText("Built with raylib", 20) / 2,
                  310, 20, Color{31, 91, 65, 255});
+
+        DrawText("Coding by Ezio422", GetScreenWidth() / 2 - MeasureText("Coding by Ezio422", 20) / 2,
+                 360, 20, Color{31, 91, 65, 255});
+
+        DrawText("Publishing by Dfasole83", GetScreenWidth() / 2 - MeasureText("Publishing by Dfasole83", 20) / 2,
+                 390, 20, Color{31, 91, 65, 255});
+
+        DrawText("Art by Kenney.nl", GetScreenWidth() / 2 - MeasureText("Art by Kenney.nl", 20) / 2,
+                 420, 20, Color{31, 91, 65, 255});
+
         const Rectangle back = BackButton();
         DrawButton(back, "BACK", CheckHexButton(back, GetMousePosition()));
         return;
